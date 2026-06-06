@@ -70,6 +70,8 @@ class MyCourseOut(BaseModel):
     location: str
     status: str
     enrolled_at: datetime
+    dropped_at: Optional[datetime] = None
+    grade_status: str
 
 class GradeBase(BaseModel):
     regular_score: Optional[Decimal] = None

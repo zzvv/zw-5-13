@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+from datetime import datetime
 from app.core.database import get_db
 from app.dependencies import get_current_user, require_role
 from app import models, schemas
@@ -67,12 +68,16 @@ def drop_course(course_id: int, current_user: models.User = Depends(get_current_
 def my_courses(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     enrollments = db.query(models.Enrollment).filter(
         models.Enrollment.student_id == current_user.id,
-        models.Enrollment.status.in_(["enrolled", "completed"])
+        models.Enrollment.status.in_(["enrolled", "completed", "dropped"])
     ).order_by(models.Enrollment.enrolled_at.desc()).all()
     result = []
     for e in enrollments:
         c = db.query(models.Course).filter(models.Course.id == e.course_id).first()
         if c:
+            grade = db.query(models.Grade).filter(
+                models.Grade.student_id == current_user.id,
+                models.Grade.course_id == e.course_id
+            ).first()
             result.append(schemas.MyCourseOut(
                 id=e.id,
                 course_id=c.id,
@@ -84,8 +89,8 @@ def my_courses(current_user: models.User = Depends(get_current_user), db: Sessio
                 schedule_time=c.schedule_time or "",
                 location=c.location or "",
                 status=e.status,
-                enrolled_at=e.enrolled_at
+                enrolled_at=e.enrolled_at,
+                dropped_at=e.dropped_at,
+                grade_status="已录入" if grade and grade.total_score is not None else "未录入"
             ))
     return result
-
-from datetime import datetime
